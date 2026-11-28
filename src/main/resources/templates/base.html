@@ -10,7 +10,7 @@
         <meta name="_csrf" th:content="${_csrf.token}">
     </th:block>
     <title>Grand Hotel | A more considered stay</title>
-    <link rel="stylesheet" th:href="@{/style.css}">
+    <link rel="stylesheet" th:href="@{/style.css(v=20261128)}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
@@ -75,7 +75,7 @@
          th:data-csrf-name="${_csrf != null ? _csrf.parameterName : '_csrf'}"
          th:data-csrf-token="${_csrf != null ? _csrf.token : ''}"></div>
 
-    <script th:src="@{/script.js}"></script>
-    <script th:if="${firebaseAuthEnabled}" type="module" th:src="@{/firebase-auth.js}"></script>
+    <script th:src="@{/script.js(v=20261128)}"></script>
+    <script th:if="${firebaseAuthEnabled}" type="module" th:src="@{/firebase-auth.js(v=20261128)}"></script>
 </body>
 </html>
