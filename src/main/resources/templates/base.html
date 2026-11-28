@@ -2,7 +2,13 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#091522">
+    <meta name="color-scheme" content="dark">
+    <th:block th:if="${firebaseAuthEnabled and _csrf != null}">
+        <meta name="_csrf_param" th:content="${_csrf.parameterName}">
+        <meta name="_csrf" th:content="${_csrf.token}">
+    </th:block>
     <title>Grand Hotel | A more considered stay</title>
     <link rel="stylesheet" th:href="@{/style.css}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -16,22 +22,21 @@
         </div>
 
         <!-- Mobile hamburger -->
-        <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-controls="navLinks" aria-expanded="false">
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation" aria-controls="navLinks" aria-expanded="false">
             <span></span><span></span><span></span>
         </button>
 
         <ul class="nav-links" id="navLinks">
             <li><a th:href="@{/}"><i class="fas fa-home"></i> Home</a></li>
+            <li><a th:href="@{/rooms}"><i class="fas fa-door-open"></i> Rooms</a></li>
             <th:block th:if="${session.user_id != null}">
                 <th:block th:if="${session.role == 'admin'}">
-                    <li><a th:href="@{/dashboard}"><i class="fas fa-chart-line"></i> Admin Dashboard</a></li>
-                    <li><a th:href="@{/complaints}"><i class="fas fa-comment-dots"></i> Complaints</a></li>
+                    <li><a th:href="@{/dashboard}"><i class="fas fa-chart-line"></i> Dashboard</a></li>
                 </th:block>
-                <li><a th:href="@{/rooms}"><i class="fas fa-door-open"></i> Rooms</a></li>
-                <li><a th:href="@{/bookings}" th:text="${session.role == 'admin' ? 'All Bookings' : 'My Bookings'}">Bookings</a></li>
+                <li><a th:href="@{/bookings}"><i class="fas fa-calendar-check"></i> <span th:text="${session.role == 'admin' ? 'All Bookings' : 'My Bookings'}">Bookings</span></a></li>
+                <li><a th:href="@{/complaints}"><i class="fas fa-comment-dots"></i> <span th:text="${session.role == 'admin' ? 'Complaints' : 'My Complaints'}">Complaints</span></a></li>
                 <li>
                     <form th:action="@{/logout}" method="post" class="nav-logout-form">
-                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                         <button type="submit" class="nav-logout"><i class="fas fa-sign-out-alt"></i> Sign out <span th:text="${session.username}">Guest</span></button>
                     </form>
                 </li>
@@ -47,11 +52,11 @@
     <main class="container">
         <div th:if="${success}" class="alert alert-success">
             <span th:text="${success}"></span>
-            <span class="closebtn" onclick="this.parentElement.style.display='none';">&times;</span>
+            <button type="button" class="closebtn" aria-label="Dismiss" onclick="this.parentElement.style.display='none';">&times;</button>
         </div>
         <div th:if="${danger}" class="alert alert-danger">
             <span th:text="${danger}"></span>
-            <span class="closebtn" onclick="this.parentElement.style.display='none';">&times;</span>
+            <button type="button" class="closebtn" aria-label="Dismiss" onclick="this.parentElement.style.display='none';">&times;</button>
         </div>
 
         <div layout:fragment="content"></div>
@@ -59,7 +64,7 @@
 
     <!-- ── Footer ── -->
     <footer>
-        <p>&copy; 2026 <span class="gold">Grand Hotel</span><span class="footer-note"> Thoughtful stays, beautifully managed.</span></p>
+        <p>&copy; 2026 <span class="gold">Grand Hotel</span><span class="footer-note"> &middot; Thoughtful stays, beautifully managed.</span></p>
     </footer>
 
     <div id="firebase-auth-config" hidden th:if="${firebaseAuthEnabled}"
@@ -67,8 +72,8 @@
          th:data-auth-domain="${firebaseWebConfig.authDomain}"
          th:data-project-id="${firebaseWebConfig.projectId}"
          th:data-app-id="${firebaseWebConfig.appId}"
-         th:data-csrf-name="${_csrf.parameterName}"
-         th:data-csrf-token="${_csrf.token}"></div>
+         th:data-csrf-name="${_csrf != null ? _csrf.parameterName : '_csrf'}"
+         th:data-csrf-token="${_csrf != null ? _csrf.token : ''}"></div>
 
     <script th:src="@{/script.js}"></script>
     <script th:if="${firebaseAuthEnabled}" type="module" th:src="@{/firebase-auth.js}"></script>

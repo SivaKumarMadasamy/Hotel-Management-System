@@ -41,7 +41,10 @@ public class AuthController {
     }
 
     @GetMapping("/login")
-    public String loginPage() {
+    public String loginPage(HttpSession session) {
+        if (session.getAttribute("user_id") != null) {
+            return "redirect:" + ("admin".equals(session.getAttribute("role")) ? "/dashboard" : "/bookings");
+        }
         return "login";
     }
 
@@ -86,7 +89,10 @@ public class AuthController {
     }
 
     @GetMapping("/register")
-    public String registerPage() {
+    public String registerPage(HttpSession session) {
+        if (session.getAttribute("user_id") != null) {
+            return "redirect:" + ("admin".equals(session.getAttribute("role")) ? "/dashboard" : "/bookings");
+        }
         return "register";
     }
 
@@ -179,6 +185,36 @@ public class AuthController {
             log.error("Firebase session creation failed", error);
             return firebaseResponse(HttpStatus.SERVICE_UNAVAILABLE, "sign_in_unavailable",
                 "Unable to sign in right now. Please try again.");
+        }
+    }
+
+    @PostMapping(value = "/auth/firebase/check-username", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> checkFirebaseUsername(@RequestParam String username,
+                                                                     @RequestParam String email) {
+        if (!firebaseAuthentication.isEnabled()) {
+            return firebaseResponse(HttpStatus.SERVICE_UNAVAILABLE, "firebase_disabled",
+                "Firebase registration has not been configured yet.");
+        }
+        try {
+            String normalizedUsername = normalizeUsername(username);
+            String normalizedEmail = normalizeEmail(email);
+            String validationError = registrationValidation(normalizedUsername, normalizedEmail, null);
+            if (validationError != null) {
+                return firebaseResponse(HttpStatus.BAD_REQUEST, "invalid_registration", validationError);
+            }
+            if (findUserByUsername(normalizedUsername) != null) {
+                return firebaseResponse(HttpStatus.CONFLICT, "username_unavailable",
+                    "That username is already in use. Please choose another username.");
+            }
+            if (findUserByEmail(normalizedEmail) != null) {
+                return firebaseResponse(HttpStatus.CONFLICT, "migration_required",
+                    "This email already has a hotel account. Sign in on the Login page to access it.");
+            }
+            return firebaseResponse(HttpStatus.OK, "available", "Username and email are available.");
+        } catch (Exception error) {
+            log.error("Username availability check failed", error);
+            return firebaseResponse(HttpStatus.SERVICE_UNAVAILABLE, "check_unavailable",
+                "Unable to verify account details right now. Please try again.");
         }
     }
 
@@ -309,8 +345,8 @@ public class AuthController {
                 "Unable to migrate this account. Check your email and password, then try again.");
         } catch (IllegalStateException error) {
             log.info("Firebase migration was not completed: {}", error.getMessage());
-            return firebaseResponse(HttpStatus.CONFLICT, "migration_not_available",
-                "This account cannot be migrated automatically. Please contact an administrator.");
+            return firebaseResponse(HttpStatus.UNAUTHORIZED, "invalid_credentials",
+                "Invalid email or password. Use Forgot password if you need to reset it.");
         } catch (Exception error) {
             log.error("Firebase migration failed", error);
             return firebaseResponse(HttpStatus.SERVICE_UNAVAILABLE, "migration_unavailable",

@@ -5,6 +5,7 @@ import {
     deleteUser,
     getAuth,
     sendEmailVerification,
+    sendPasswordResetEmail,
     setPersistence,
     signInWithCustomToken,
     signInWithEmailAndPassword,
@@ -31,6 +32,7 @@ if (configElement) {
 
     const loginForm = document.getElementById("loginForm");
     const registerForm = document.getElementById("registerForm");
+    const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
     const logoutForm = document.querySelector(".nav-logout-form");
 
     if (loginForm) {
@@ -64,6 +66,27 @@ if (configElement) {
         });
     }
 
+    if (forgotPasswordBtn && loginForm) {
+        forgotPasswordBtn.addEventListener("click", async () => {
+            const email = valueOf(loginForm, "email").toLowerCase();
+            if (!email) {
+                showFeedback(loginForm, "Enter your email address above, then click Forgot password.");
+                const emailInput = loginForm.elements.namedItem("email");
+                if (emailInput) emailInput.focus();
+                return;
+            }
+            forgotPasswordBtn.disabled = true;
+            try {
+                await sendPasswordResetEmail(auth, email);
+                showFeedback(loginForm, "Password reset email sent. Check your inbox to reset your password.", true);
+            } catch (error) {
+                showFeedback(loginForm, friendlyError(error));
+            } finally {
+                forgotPasswordBtn.disabled = false;
+            }
+        });
+    }
+
     if (registerForm) {
         registerForm.addEventListener("submit", async (event) => {
             event.preventDefault();
@@ -79,6 +102,12 @@ if (configElement) {
             let user;
             let createdFirebaseAccount = false;
             try {
+                const check = await postForm("/auth/firebase/check-username", { username, email });
+                if (check.status !== "available") {
+                    showFeedback(registerForm, check.message || "Unable to register with those details.");
+                    return;
+                }
+
                 try {
                     const credential = await createUserWithEmailAndPassword(auth, email, password);
                     user = credential.user;
@@ -185,7 +214,7 @@ if (configElement) {
         const result = await postForm("/auth/firebase/migrate", { email, password });
         if (result.status !== "migration_complete" || !result.customToken) {
             await signOut(auth);
-            showFeedback(form, result.message || "Unable to sign in with these credentials.");
+            showFeedback(form, result.message || "Invalid email or password.");
             return;
         }
         const credential = await signInWithCustomToken(auth, result.customToken);
@@ -222,9 +251,6 @@ if (configElement) {
         try {
             await sendEmailVerification(user, actionCodeSettings);
         } catch (error) {
-            // A missing Authorized domains entry should not leave a new account unable to verify.
-            // Firebase's default action page still completes verification; the setup guide explains
-            // how to authorize the hotel domain for the smoother return-to-login experience.
             if (error?.code === "auth/unauthorized-continue-uri") {
                 await sendEmailVerification(user);
                 return;
@@ -271,11 +297,19 @@ if (configElement) {
     function friendlyError(error) {
         switch (error?.code) {
             case "auth/invalid-email":
+            case "auth/missing-email":
                 return "Enter a valid email address.";
             case "auth/weak-password":
                 return "Choose a stronger password with at least 8 characters.";
             case "auth/email-already-in-use":
                 return "That email already has a Firebase account. Try signing in instead.";
+            case "auth/user-disabled":
+                return "This account has been disabled. Please contact support.";
+            case "auth/operation-not-allowed":
+            case "auth/configuration-not-found":
+                return "Email/Password sign-in is not enabled in the Firebase Console yet.";
+            case "auth/unauthorized-domain":
+                return "This domain is not authorized in the Firebase Console yet.";
             case "auth/too-many-requests":
                 return "Too many attempts. Please wait a moment before trying again.";
             case "auth/network-request-failed":

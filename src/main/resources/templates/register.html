@@ -13,7 +13,6 @@
         </div>
         <p th:if="${firebaseAuthEnabled}" class="firebase-auth-note"><i class="fas fa-shield-alt"></i> Your password is securely managed by Firebase.</p>
         <form id="registerForm" th:action="@{/register}" method="POST">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <div class="form-group input-icon">
                 <i class="fas fa-user"></i>
                 <label for="username" class="sr-only">Username</label>

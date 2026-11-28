@@ -5,26 +5,39 @@
 
 <div layout:fragment="content">
 <div class="form-container">
-    <h2><i class="fas fa-comment-medical" style="color:var(--gold); margin-right:0.5rem;"></i> Submit a Complaint</h2>
-    <p>We are sorry for any inconvenience. Please let us know the issue and we will resolve it promptly.</p>
+    <div class="form-heading">
+        <span class="section-kicker">GUEST SUPPORT</span>
+        <h2><i class="fas fa-comment-medical"></i> Submit a Complaint</h2>
+        <p>We are sorry for any inconvenience. Let us know what happened and we will address it promptly.</p>
+    </div>
     <form th:action="@{/add_complaint}" method="POST">
-        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
         <div class="form-group">
             <label for="customer_name">Your Name</label>
-            <input type="text" id="customer_name" name="customer_name" placeholder="Enter your full name" required>
+            <input type="text" id="customer_name" name="customer_name"
+                   th:value="${session.username != null ? session.username : ''}"
+                   th:readonly="${session.role != 'admin'}"
+                   placeholder="Enter your full name" required>
         </div>
 
         <div class="form-group">
             <label for="room_number">Room Number</label>
-            <input type="text" id="room_number" name="room_number" placeholder="e.g. 101" required>
+            <select th:if="${rooms != null and not #lists.isEmpty(rooms)}" id="room_number" name="room_number" required>
+                <option value="" disabled selected>-- Select Room --</option>
+                <option th:each="r : ${rooms}" th:value="${r.room_number}"
+                        th:text="${'Room ' + r.room_number + ' (' + r.room_type + ')'}">Room</option>
+            </select>
+            <input th:if="${rooms == null or #lists.isEmpty(rooms)}" type="text" id="room_number" name="room_number" placeholder="e.g. 101" required>
         </div>
 
         <div class="form-group">
             <label for="complaint">Issue Description</label>
-            <textarea id="complaint" name="complaint" rows="5" required placeholder="Please describe your issue in detail..."></textarea>
+            <textarea id="complaint" name="complaint" rows="5" maxlength="5000" required placeholder="Please describe your issue in detail..."></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Submit Complaint</button>
+        <div style="display:flex; gap:0.85rem; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Submit Complaint</button>
+            <a th:href="@{/complaints}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> View Complaints</a>
+        </div>
     </form>
 </div>
 </div>

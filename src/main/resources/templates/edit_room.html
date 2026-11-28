@@ -8,7 +8,6 @@
     <h2><i class="fas fa-edit" style="color:var(--gold); margin-right:0.5rem;"></i> Edit Room — <span th:text="${room.room_number}">Room</span></h2>
     <p>Update the room details below.</p>
     <form th:action="@{/edit_room/{id}(id=${room.id})}" method="POST">
-        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
         <div class="form-group">
             <label for="room_number">Room Number</label>
             <input type="text" id="room_number" name="room_number" th:value="${room.room_number}" required>
