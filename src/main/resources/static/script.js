@@ -1,8 +1,8 @@
 /* =============================================
-   Grand Hotel - script.js
+   Grand Hotel — script.js
    ============================================= */
 
-// Price Calculator for Booking Page
+// ── Price Calculator ──────────────────────────
 function calculatePrice() {
     const checkInInput  = document.getElementById('check_in');
     const checkOutInput = document.getElementById('check_out');
@@ -27,11 +27,11 @@ function calculatePrice() {
             return;
         }
 
-        const diffTime = Math.abs(checkOut - checkIn);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const diffTime = checkOut - checkIn;
+        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
         const selectedOption  = roomSelect.options[roomSelect.selectedIndex];
-        const pricePerNight   = parseFloat(selectedOption.getAttribute('data-price') || 0);
+        const pricePerNight   = parseFloat(selectedOption.getAttribute('data-price'));
         const totalPrice      = diffDays * pricePerNight;
 
         if (daysCountSpan)        daysCountSpan.textContent       = diffDays;
@@ -44,13 +44,19 @@ function calculatePrice() {
     }
 }
 
-// Date Constraints & Global Interactions
+// ── Date Constraints ──────────────────────────
 document.addEventListener('DOMContentLoaded', function () {
     const checkInInput  = document.getElementById('check_in');
     const checkOutInput = document.getElementById('check_out');
 
     if (checkInInput && checkOutInput) {
-        const today = new Date().toISOString().split('T')[0];
+        const formatLocalDate = function (date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return year + '-' + month + '-' + day;
+        };
+        const today = formatLocalDate(new Date());
         checkInInput.setAttribute('min', today);
         checkOutInput.setAttribute('min', today);
 
@@ -58,12 +64,16 @@ document.addEventListener('DOMContentLoaded', function () {
             if (checkInInput.value) {
                 const nextDay = new Date(checkInInput.value);
                 nextDay.setDate(nextDay.getDate() + 1);
-                checkOutInput.setAttribute('min', nextDay.toISOString().split('T')[0]);
+                checkOutInput.setAttribute('min', formatLocalDate(nextDay));
+                if (checkOutInput.value && checkOutInput.value < checkOutInput.min) {
+                    checkOutInput.value = '';
+                    calculatePrice();
+                }
             }
         });
     }
 
-    // Auto-dismiss Alerts after 5 seconds
+    // ── Auto-dismiss Alerts after 5 s ─────────
     document.querySelectorAll('.alert').forEach(function (alert) {
         setTimeout(function () {
             alert.style.transition = 'opacity 0.6s ease';
@@ -72,53 +82,34 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 5000);
     });
 
-    // Mobile Navbar Toggle & Outside Click
+    // ── Mobile Nav Toggle ─────────────────────
     const navToggle = document.getElementById('navToggle');
     const navLinks  = document.getElementById('navLinks');
     if (navToggle && navLinks) {
-        navToggle.addEventListener('click', function (e) {
-            e.stopPropagation();
+        navToggle.setAttribute('aria-expanded', 'false');
+        navToggle.addEventListener('click', function () {
             const isOpen = navLinks.classList.toggle('open');
-            navToggle.classList.toggle('active', isOpen);
-            navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            navToggle.setAttribute('aria-expanded', String(isOpen));
         });
-
-        // Close mobile nav when clicking outside
-        document.addEventListener('click', function (e) {
-            if (!navToggle.contains(e.target) && !navLinks.contains(e.target)) {
-                navLinks.classList.remove('open');
-                navToggle.classList.remove('active');
-                navToggle.setAttribute('aria-expanded', 'false');
-            }
-        });
-
-        // Close mobile nav when a link is clicked
         navLinks.querySelectorAll('a').forEach(function (link) {
             link.addEventListener('click', function () {
                 navLinks.classList.remove('open');
-                navToggle.classList.remove('active');
                 navToggle.setAttribute('aria-expanded', 'false');
             });
         });
     }
 
-    // Intersection Observer for Smooth Fade-ins
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('visible');
-                    observer.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.08 });
+    // ── Intersection Observer Fade-ins ────────
+    const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.12 });
 
-        document.querySelectorAll('.fade-in, .animate-on-scroll').forEach(function (el) {
-            observer.observe(el);
-        });
-    } else {
-        document.querySelectorAll('.fade-in, .animate-on-scroll').forEach(function (el) {
-            el.classList.add('visible');
-        });
-    }
+    document.querySelectorAll('.fade-in').forEach(function (el) {
+        observer.observe(el);
+    });
 });

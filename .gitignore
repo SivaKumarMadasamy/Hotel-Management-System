@@ -1,5 +1,12 @@
 HELP.md
 target/
+.env
+.env.*
+!.env.example
+firebase-service-account*.json
+*firebase-adminsdk*.json
+serviceAccountKey.json
+.codex-backup*
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

@@ -5,8 +5,11 @@
 
 <div layout:fragment="content">
 <div class="page-header">
-    <h2 th:text="${session.role == 'admin' ? 'Bookings Log (All)' : 'My Booking History'}">Booking History</h2>
-    <a th:href="@{/book_room}" class="btn btn-primary"><i class="fas fa-calendar-plus"></i> New Booking</a>
+    <div><span class="section-kicker" th:text="${session.role == 'admin' ? 'HOTEL OPERATIONS' : 'YOUR STAYS'}">YOUR STAYS</span>
+        <h1 th:text="${session.role == 'admin' ? 'All reservations' : 'Your booking history'}">Booking History</h1>
+        <p th:text="${session.role == 'admin' ? 'Review guest reservations and their current status.' : 'Every reservation in one place, with simple cancellation management.'}">Your reservations, all in one place.</p>
+    </div>
+    <a th:href="@{/book_room}" class="btn btn-primary"><i class="fas fa-calendar-plus"></i> Make a reservation</a>
 </div>
 
 <div class="table-wrapper">
@@ -25,36 +28,37 @@
     <tbody>
         <th:block th:each="booking : ${bookings}">
         <tr>
-            <td data-label="Customer">
-                <strong>[[${booking.customer_name}]]</strong><br>
-                <small class="text-muted">[[${booking.phone}]]</small>
+            <td>
+                <strong th:text="${booking.customer_name}">Guest</strong><br>
+                <small class="text-muted" th:text="${booking.phone}">Phone</small>
             </td>
-            <td data-label="Room">
-                [[${booking.rooms != null ? booking.rooms.get('room_number') : 'Deleted'}]]
-                <small class="text-muted">([[${booking.rooms != null ? booking.rooms.get('room_type') : 'Unknown'}]])</small>
+            <td>
+                <span th:text="${booking.rooms != null ? booking.rooms.get('room_number') : 'Deleted'}">Room</span>
+                <small class="text-muted">(<span th:text="${booking.rooms != null ? booking.rooms.get('room_type') : 'Unknown'}">Unknown</span>)</small>
             </td>
-            <td data-label="Check-in">[[${booking.check_in}]]</td>
-            <td data-label="Check-out">[[${booking.check_out}]]</td>
-            <td data-label="Total Price"><strong>Rs.[[${booking.total_price != null ? #numbers.formatDecimal(booking.total_price, 1, 2) : '0.00'}]]</strong></td>
-            <td data-label="Status">
+            <td th:text="${booking.check_in}">Check-in</td>
+            <td th:text="${booking.check_out}">Check-out</td>
+            <td><strong th:text="${'Rs.' + #numbers.formatDecimal(booking.total_price, 1, 2)}">Rs.0.00</strong></td>
+            <td>
                 <span th:class="${booking.status == 'Active' ? 'badge badge-success' : 'badge badge-secondary'}">
-                    [[${booking.status}]]
+                    <span th:text="${booking.status}">Status</span>
                 </span>
             </td>
-            <td data-label="Actions">
+            <td>
                 <th:block th:if="${booking.status == 'Active'}">
                 <form th:action="@{/cancel_booking/{id}(id=${booking.id})}" method="POST" style="display: inline;" onsubmit="return confirm('Cancel this booking? Room will be made available again.');">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                     <button type="submit" class="btn-small btn-danger"><i class="fas fa-times-circle"></i> Cancel</button>
                 </form>
                 </th:block>
                 <th:block th:unless="${booking.status == 'Active'}">
-                <span class="text-muted">[[${booking.status}]]</span>
+                <span class="text-muted" th:text="${booking.status}">Status</span>
                 </th:block>
             </td>
         </tr>
         </th:block>
 
-        <tr th:if="${bookings == null or #lists.isEmpty(bookings)}">
+        <tr th:if="${#lists.isEmpty(bookings)}">
             <td colspan="7" class="text-center" style="padding: 2rem; color: var(--text-muted);">
                 <i class="fas fa-calendar-times" style="font-size:2rem; display:block; margin-bottom:0.5rem; opacity:0.4;"></i>
                 No booking history found.

@@ -23,6 +23,10 @@ public class MainController {
         return session.getAttribute("user_id") != null;
     }
 
+    private boolean isAdmin(HttpSession session) {
+        return "admin".equals(session.getAttribute("role"));
+    }
+
     @GetMapping("/")
     public String index(HttpSession session) {
         return "index";
@@ -39,7 +43,7 @@ public class MainController {
             int bookedRooms = 0;
             for (Map<String, Object> room : rooms) {
                 if ("Available".equals(room.get("status"))) availableRooms++;
-                else bookedRooms++;
+                else if ("Booked".equals(room.get("status"))) bookedRooms++;
             }
             
             List<Map<String, Object>> bookings = supabase.select("bookings", null, null, false);
@@ -52,7 +56,7 @@ public class MainController {
             model.addAttribute("pending_complaints", complaints != null ? complaints.size() : 0);
             return "dashboard";
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error fetching dashboard data: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to load the dashboard. Please try again.");
             return "redirect:/";
         }
     }
@@ -61,42 +65,19 @@ public class MainController {
     @GetMapping("/rooms")
     public String rooms(HttpSession session, Model model) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        model.addAttribute("rooms", supabase.select("rooms", null, "room_number", false));
-        return "rooms";
-    }
-
-    @GetMapping("/seed_rooms")
-    public String seedRooms(HttpSession session, RedirectAttributes redirect) {
-        if (!isLoggedIn(session) || !"admin".equals(session.getAttribute("role"))) {
-            return "redirect:/rooms";
-        }
         try {
-            int added = 0;
-            for (int i = 1; i <= 20; i++) {
-                String roomNum = String.valueOf(i);
-                List<Map<String, Object>> existing = supabase.select("rooms", Map.of("room_number", roomNum), null, false);
-                if (existing == null || existing.isEmpty()) {
-                    String type = (i <= 5) ? "Single" : (i <= 10) ? "Double" : (i <= 16) ? "Deluxe" : "Suite";
-                    double price = (i <= 5) ? 2500.0 : (i <= 10) ? 4500.0 : (i <= 16) ? 7500.0 : 15000.0;
-                    Map<String, Object> room = new HashMap<>();
-                    room.put("room_number", roomNum);
-                    room.put("room_type", type);
-                    room.put("price", price);
-                    room.put("status", "Available");
-                    supabase.insert("rooms", room);
-                    added++;
-                }
-            }
-            redirect.addFlashAttribute("success", added > 0 ? "Successfully added " + added + " rooms (No. 1 to 20)!" : "Rooms No. 1 to 20 already exist in the system!");
+            model.addAttribute("rooms", supabase.select("rooms", null, "room_number", false));
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error seeding rooms: " + e.getMessage());
+            model.addAttribute("rooms", List.of());
+            model.addAttribute("danger", "Unable to load rooms. Please check the database connection and try again.");
         }
-        return "redirect:/rooms";
+        return "rooms";
     }
 
     @GetMapping("/add_room")
     public String addRoomPage(HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
+        if (!isAdmin(session)) return "redirect:/";
         return "add_room";
     }
 
@@ -104,7 +85,14 @@ public class MainController {
     public String addRoom(@RequestParam String room_number, @RequestParam String room_type, 
                           @RequestParam double price, HttpSession session, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
+        if (!isAdmin(session)) return "redirect:/";
         try {
+            room_number = room_number == null ? "" : room_number.trim();
+            if (room_number.isBlank() || room_number.length() > 20 || !List.of("Single", "Double", "Deluxe", "Suite").contains(room_type)
+                || !Double.isFinite(price) || price <= 0) {
+                redirect.addFlashAttribute("danger", "Enter a valid room number, room type, and positive nightly price.");
+                return "redirect:/add_room";
+            }
             List<Map<String, Object>> existing = supabase.select("rooms", Map.of("room_number", room_number), null, false);
             if (existing != null && !existing.isEmpty()) {
                 redirect.addFlashAttribute("danger", "Room number already exists!");
@@ -119,7 +107,7 @@ public class MainController {
             redirect.addFlashAttribute("success", "Room added successfully!");
             return "redirect:/rooms";
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to add the room. Check the room details and try again.");
             return "redirect:/add_room";
         }
     }
@@ -127,13 +115,19 @@ public class MainController {
     @GetMapping("/edit_room/{id}")
     public String editRoomPage(@PathVariable int id, HttpSession session, Model model, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        List<Map<String, Object>> rooms = supabase.select("rooms", Map.of("id", String.valueOf(id)), null, false);
-        if (rooms == null || rooms.isEmpty()) {
-            redirect.addFlashAttribute("danger", "Room not found!");
+        if (!isAdmin(session)) return "redirect:/";
+        try {
+            List<Map<String, Object>> rooms = supabase.select("rooms", Map.of("id", String.valueOf(id)), null, false);
+            if (rooms == null || rooms.isEmpty()) {
+                redirect.addFlashAttribute("danger", "Room not found!");
+                return "redirect:/rooms";
+            }
+            model.addAttribute("room", rooms.get(0));
+            return "edit_room";
+        } catch (Exception e) {
+            redirect.addFlashAttribute("danger", "Unable to load this room. Please try again.");
             return "redirect:/rooms";
         }
-        model.addAttribute("room", rooms.get(0));
-        return "edit_room";
     }
 
     @PostMapping("/edit_room/{id}")
@@ -141,7 +135,28 @@ public class MainController {
                            @RequestParam double price, @RequestParam String status, 
                            HttpSession session, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
+        if (!isAdmin(session)) return "redirect:/";
         try {
+            room_number = room_number == null ? "" : room_number.trim();
+            if (room_number.isBlank() || room_number.length() > 20 || !List.of("Single", "Double", "Deluxe", "Suite").contains(room_type)
+                || !List.of("Available", "Booked", "Maintenance").contains(status)
+                || !Double.isFinite(price) || price <= 0) {
+                redirect.addFlashAttribute("danger", "Enter valid room details and a positive nightly price.");
+                return "redirect:/edit_room/" + id;
+            }
+            List<Map<String, Object>> duplicates = supabase.select("rooms", Map.of("room_number", room_number), null, false);
+            if (duplicates != null && duplicates.stream().anyMatch(room -> !String.valueOf(room.get("id")).equals(String.valueOf(id)))) {
+                redirect.addFlashAttribute("danger", "Room number already exists!");
+                return "redirect:/edit_room/" + id;
+            }
+            if ("Available".equals(status)) {
+                List<Map<String, Object>> activeBookings = supabase.select("bookings",
+                    Map.of("room_id", String.valueOf(id), "status", "Active"), null, false);
+                if (activeBookings != null && !activeBookings.isEmpty()) {
+                    redirect.addFlashAttribute("danger", "A room with an active booking cannot be marked available.");
+                    return "redirect:/edit_room/" + id;
+                }
+            }
             Map<String, Object> updateData = new HashMap<>();
             updateData.put("room_number", room_number);
             updateData.put("room_type", room_type);
@@ -150,7 +165,7 @@ public class MainController {
             supabase.update("rooms", "id", id, updateData);
             redirect.addFlashAttribute("success", "Room updated successfully!");
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to update the room. Please try again.");
         }
         return "redirect:/rooms";
     }
@@ -158,6 +173,7 @@ public class MainController {
     @PostMapping("/delete_room/{id}")
     public String deleteRoom(@PathVariable int id, HttpSession session, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
+        if (!isAdmin(session)) return "redirect:/";
         try {
             Map<String, String> query = new HashMap<>();
             query.put("room_id", String.valueOf(id));
@@ -171,7 +187,7 @@ public class MainController {
                 redirect.addFlashAttribute("success", "Room deleted successfully!");
             }
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to delete the room. Please try again.");
         }
         return "redirect:/rooms";
     }
@@ -180,31 +196,24 @@ public class MainController {
     @GetMapping("/bookings")
     public String bookings(HttpSession session, Model model) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        List<Map<String, Object>> bookings = supabase.select("bookings?select=*,rooms(*)", null, "check_in", true);
-        
         List<Map<String, Object>> filtered = new ArrayList<>();
         String role = (String) session.getAttribute("role");
         String email = (String) session.getAttribute("email");
-        String username = (String) session.getAttribute("username");
-        
-        if (bookings != null) {
-            for (Map<String, Object> b : bookings) {
-                if ("admin".equals(role)) {
-                    filtered.add(b);
-                } else {
-                    String bEmail = b.get("email") != null ? String.valueOf(b.get("email")).trim() : "";
-                    String bCustomer = b.get("customer_name") != null ? String.valueOf(b.get("customer_name")).trim() : "";
-                    
-                    boolean userMatches = username != null && !username.isBlank() && username.trim().equalsIgnoreCase(bCustomer);
-                    boolean emailMatches = email != null && !email.isBlank() && email.trim().equalsIgnoreCase(bEmail);
-                    
-                    if (userMatches) {
+        try {
+            List<Map<String, Object>> bookings = supabase.selectProjection("bookings", "*,rooms(*)", null, "check_in", true);
+            if (bookings != null) {
+                for (Map<String, Object> b : bookings) {
+                    if ("admin".equals(role)) {
                         filtered.add(b);
-                    } else if (emailMatches && (bCustomer.isBlank() || bCustomer.equalsIgnoreCase(username))) {
-                        filtered.add(b);
+                    } else {
+                        String bEmail = b.get("email") != null ? String.valueOf(b.get("email")).trim() : "";
+                        boolean emailMatches = email != null && !email.isBlank() && email.trim().equalsIgnoreCase(bEmail);
+                        if (emailMatches) filtered.add(b);
                     }
                 }
             }
+        } catch (Exception e) {
+            model.addAttribute("danger", "Unable to load booking history. Please try again.");
         }
         model.addAttribute("bookings", filtered);
         return "bookings";
@@ -213,14 +222,17 @@ public class MainController {
     @GetMapping("/book_room")
     public String bookRoomPage(HttpSession session, Model model) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        List<Map<String, Object>> availableRooms = supabase.select("rooms", Map.of("status", "Available"), null, false);
-        model.addAttribute("available_rooms", availableRooms);
-        
         Map<String, Object> userInfo = new HashMap<>();
-        List<Map<String, Object>> users = supabase.select("users", Map.of("id", String.valueOf(session.getAttribute("user_id"))), null, false);
-        if (users != null && !users.isEmpty()) {
-            userInfo = users.get(0);
-        } else {
+        try {
+            List<Map<String, Object>> availableRooms = supabase.select("rooms", Map.of("status", "Available"), null, false);
+            model.addAttribute("available_rooms", availableRooms);
+            List<Map<String, Object>> users = supabase.select("users", Map.of("id", String.valueOf(session.getAttribute("user_id"))), null, false);
+            if (users != null && !users.isEmpty()) userInfo = users.get(0);
+        } catch (Exception e) {
+            model.addAttribute("available_rooms", List.of());
+            model.addAttribute("danger", "Unable to load available rooms. Please try again.");
+        }
+        if (userInfo.isEmpty()) {
             userInfo.put("username", session.getAttribute("username"));
             userInfo.put("email", session.getAttribute("email"));
         }
@@ -234,12 +246,13 @@ public class MainController {
                            @RequestParam String check_in, @RequestParam String check_out,
                            HttpSession session, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
+        boolean roomClaimed = false;
         try {
             LocalDate inDate = LocalDate.parse(check_in);
             LocalDate outDate = LocalDate.parse(check_out);
             
-            if (!outDate.isAfter(inDate)) {
-                redirect.addFlashAttribute("danger", "Check-out date must be after check-in date!");
+            if (inDate.isBefore(LocalDate.now()) || !outDate.isAfter(inDate)) {
+                redirect.addFlashAttribute("danger", "Choose a check-in date today or later and a checkout after check-in.");
                 return "redirect:/book_room";
             }
             
@@ -250,8 +263,24 @@ public class MainController {
                 redirect.addFlashAttribute("danger", "Invalid room.");
                 return "redirect:/book_room";
             }
+
+            Map<String, Object> room = rooms.get(0);
+            if (!"Available".equals(room.get("status"))) {
+                redirect.addFlashAttribute("danger", "That room is no longer available. Please choose another room.");
+                return "redirect:/book_room";
+            }
+            List<Map<String, Object>> activeBookings = supabase.select("bookings",
+                Map.of("room_id", String.valueOf(room_id), "status", "Active"), null, false);
+            if (activeBookings != null && !activeBookings.isEmpty()) {
+                redirect.addFlashAttribute("danger", "That room already has an active reservation.");
+                return "redirect:/book_room";
+            }
             
-            double price = Double.parseDouble(rooms.get(0).get("price").toString());
+            double price = Double.parseDouble(room.get("price").toString());
+            if (!Double.isFinite(price) || price <= 0) {
+                redirect.addFlashAttribute("danger", "This room does not have a valid nightly price.");
+                return "redirect:/book_room";
+            }
             double totalPrice = days * price;
             
             String role = (String) session.getAttribute("role");
@@ -260,15 +289,21 @@ public class MainController {
             
             // For customers, ensure booking is strictly bound to their authenticated account
             if (!"admin".equals(role)) {
-                if (sessionUsername != null && !sessionUsername.isBlank()) {
-                    customer_name = sessionUsername.trim();
+                if (sessionUsername == null || sessionUsername.isBlank() || sessionEmail == null || sessionEmail.isBlank()) {
+                    redirect.addFlashAttribute("danger", "Your account details are incomplete. Please sign in again or contact support.");
+                    return "redirect:/book_room";
                 }
-                if (sessionEmail != null && !sessionEmail.isBlank()) {
-                    email = sessionEmail.trim().toLowerCase();
-                }
+                customer_name = sessionUsername.trim();
+                email = sessionEmail.trim().toLowerCase(Locale.ROOT);
+            }
+            if (customer_name == null || customer_name.isBlank() || phone == null || phone.isBlank()
+                || email == null || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                redirect.addFlashAttribute("danger", "Enter a name, phone number, and valid email address.");
+                return "redirect:/book_room";
             }
             
             Map<String, Object> booking = new HashMap<>();
+            String bookingEmail = email;
             booking.put("room_id", room_id);
             booking.put("customer_name", customer_name);
             booking.put("phone", phone);
@@ -278,13 +313,55 @@ public class MainController {
             booking.put("total_price", totalPrice);
             booking.put("status", "Active");
             
-            supabase.insert("bookings", booking);
-            supabase.update("rooms", "id", room_id, Map.of("status", "Booked"));
+            roomClaimed = supabase.updateWhere("rooms",
+                Map.of("id", String.valueOf(room_id), "status", "Available"), Map.of("status", "Booked"));
+            if (!roomClaimed) {
+                redirect.addFlashAttribute("danger", "That room was just reserved. Please choose another room.");
+                return "redirect:/book_room";
+            }
+            try {
+                supabase.insert("bookings", booking);
+                roomClaimed = false;
+            } catch (Exception insertError) {
+                boolean savedDespiteError;
+                try {
+                    List<Map<String, Object>> persistedBookings = supabase.select("bookings",
+                        Map.of("room_id", String.valueOf(room_id), "status", "Active"), null, false);
+                    savedDespiteError = persistedBookings.stream().anyMatch(existing ->
+                        check_in.equals(String.valueOf(existing.get("check_in")))
+                            && check_out.equals(String.valueOf(existing.get("check_out")))
+                            && bookingEmail.equalsIgnoreCase(String.valueOf(existing.get("email"))));
+                } catch (Exception reconciliationError) {
+                    // The insert outcome is uncertain. Keep the room reserved to prevent a duplicate booking.
+                    roomClaimed = false;
+                    throw insertError;
+                }
+                if (savedDespiteError) {
+                    roomClaimed = false;
+                    redirect.addFlashAttribute("success", String.format("Room booked successfully! Total price: Rs.%.2f", totalPrice));
+                    return "redirect:/bookings";
+                }
+                try {
+                    supabase.updateWhere("rooms", Map.of("id", String.valueOf(room_id), "status", "Booked"),
+                        Map.of("status", "Available"));
+                } finally {
+                    roomClaimed = false;
+                }
+                throw insertError;
+            }
             
             redirect.addFlashAttribute("success", String.format("Room booked successfully! Total price: Rs.%.2f", totalPrice));
             return "redirect:/bookings";
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error booking room: " + e.getMessage());
+            if (roomClaimed) {
+                try {
+                    supabase.updateWhere("rooms", Map.of("id", String.valueOf(room_id), "status", "Booked"),
+                        Map.of("status", "Available"));
+                } catch (Exception ignored) {
+                    // Keep the booking error visible; the room can be reconciled by an administrator.
+                }
+            }
+            redirect.addFlashAttribute("danger", "Unable to complete the reservation. Please try again.");
             return "redirect:/book_room";
         }
     }
@@ -299,16 +376,13 @@ public class MainController {
                 
                 String role = (String) session.getAttribute("role");
                 String email = (String) session.getAttribute("email");
-                String username = (String) session.getAttribute("username");
                 
                 boolean canCancel = false;
                 if ("admin".equals(role)) {
                     canCancel = true;
                 } else {
                     String bEmail = booking.get("email") != null ? String.valueOf(booking.get("email")).trim() : "";
-                    String bCustomer = booking.get("customer_name") != null ? String.valueOf(booking.get("customer_name")).trim() : "";
-                    if ((username != null && !username.isBlank() && username.trim().equalsIgnoreCase(bCustomer)) ||
-                        (email != null && !email.isBlank() && email.trim().equalsIgnoreCase(bEmail))) {
+                    if (email != null && !email.isBlank() && email.trim().equalsIgnoreCase(bEmail)) {
                         canCancel = true;
                     }
                 }
@@ -319,8 +393,19 @@ public class MainController {
                 }
                 
                 if ("Active".equals(booking.get("status"))) {
-                    supabase.update("bookings", "id", id, Map.of("status", "Cancelled"));
-                    supabase.update("rooms", "id", booking.get("room_id"), Map.of("status", "Available"));
+                    boolean cancelled = supabase.updateWhere("bookings",
+                        Map.of("id", String.valueOf(id), "status", "Active"), Map.of("status", "Cancelled"));
+                    if (!cancelled) {
+                        redirect.addFlashAttribute("danger", "This booking is already cancelled.");
+                        return "redirect:/bookings";
+                    }
+                    String roomId = String.valueOf(booking.get("room_id"));
+                    List<Map<String, Object>> remainingBookings = supabase.select("bookings",
+                        Map.of("room_id", roomId, "status", "Active"), null, false);
+                    if (remainingBookings == null || remainingBookings.isEmpty()) {
+                        supabase.updateWhere("rooms", Map.of("id", roomId, "status", "Booked"),
+                            Map.of("status", "Available"));
+                    }
                     redirect.addFlashAttribute("success", "Booking cancelled successfully!");
                 } else {
                     redirect.addFlashAttribute("danger", "This booking is already cancelled.");
@@ -329,7 +414,7 @@ public class MainController {
                 redirect.addFlashAttribute("danger", "Booking not found.");
             }
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to cancel this booking. Please try again.");
         }
         return "redirect:/bookings";
     }
@@ -338,34 +423,19 @@ public class MainController {
     @GetMapping("/complaints")
     public String complaints(HttpSession session, Model model) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        
-        String role = (String) session.getAttribute("role");
-        String username = (String) session.getAttribute("username");
-        
-        List<Map<String, Object>> allComplaints = supabase.select("complaints", null, "created_at", true);
-        List<Map<String, Object>> filtered = new ArrayList<>();
-        
-        if (allComplaints != null) {
-            for (Map<String, Object> c : allComplaints) {
-                if ("admin".equals(role)) {
-                    filtered.add(c);
-                } else {
-                    String cUser = c.get("customer_name") != null ? String.valueOf(c.get("customer_name")).trim() : "";
-                    if (username != null && !username.isBlank() && username.trim().equalsIgnoreCase(cUser)) {
-                        filtered.add(c);
-                    }
-                }
-            }
+        if (!"admin".equals(session.getAttribute("role"))) return "redirect:/";
+        try {
+            model.addAttribute("complaints", supabase.select("complaints", null, "created_at", true));
+        } catch (Exception e) {
+            model.addAttribute("complaints", List.of());
+            model.addAttribute("danger", "Unable to load guest requests. Please try again.");
         }
-        model.addAttribute("complaints", filtered);
         return "complaints";
     }
 
     @GetMapping("/add_complaint")
-    public String addComplaintPage(HttpSession session, Model model) {
+    public String addComplaintPage(HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        List<Map<String, Object>> rooms = supabase.select("rooms", null, "room_number", false);
-        model.addAttribute("rooms", rooms);
         return "add_complaint";
     }
 
@@ -374,24 +444,25 @@ public class MainController {
                                @RequestParam String complaint, HttpSession session, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
         try {
-            String role = (String) session.getAttribute("role");
-            String username = (String) session.getAttribute("username");
-            
-            // For customers, ensure customer_name matches their logged-in username
-            if (!"admin".equals(role) && username != null && !username.isBlank()) {
-                customer_name = username.trim();
-            }
-            
             Map<String, Object> data = new HashMap<>();
+            if (!"admin".equals(session.getAttribute("role"))) {
+                Object username = session.getAttribute("username");
+                customer_name = username == null ? "" : String.valueOf(username);
+            }
+            if (customer_name == null || customer_name.isBlank() || room_number == null || room_number.isBlank()
+                || complaint == null || complaint.isBlank() || complaint.length() > 5000) {
+                redirect.addFlashAttribute("danger", "Enter your name, room number, and a complaint under 5,000 characters.");
+                return "redirect:/add_complaint";
+            }
             data.put("customer_name", customer_name);
             data.put("room_number", room_number);
             data.put("complaint", complaint);
             data.put("status", "Pending");
             supabase.insert("complaints", data);
-            redirect.addFlashAttribute("success", "Complaint submitted successfully! It is now displayed in the list below.");
-            return "redirect:/complaints";
+            redirect.addFlashAttribute("success", "Complaint submitted successfully! We will look into it.");
+            return "redirect:/rooms";
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error submitting complaint: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to submit your request. Please try again.");
             return "redirect:/add_complaint";
         }
     }
@@ -400,50 +471,16 @@ public class MainController {
     public String updateComplaint(@PathVariable int id, @RequestParam String status, 
                                   HttpSession session, RedirectAttributes redirect) {
         if (!isLoggedIn(session)) return "redirect:/login";
-        String role = (String) session.getAttribute("role");
-        if (!"admin".equals(role)) {
-            redirect.addFlashAttribute("danger", "Only administrators can update complaint resolution status.");
+        if (!"admin".equals(session.getAttribute("role"))) return "redirect:/";
+        if (!List.of("Pending", "In Progress", "Resolved").contains(status)) {
+            redirect.addFlashAttribute("danger", "Choose a valid request status.");
             return "redirect:/complaints";
         }
         try {
-            List<Map<String, Object>> complaints = supabase.select("complaints", Map.of("id", String.valueOf(id)), null, false);
-            if (complaints == null || complaints.isEmpty()) {
-                redirect.addFlashAttribute("danger", "Complaint not found.");
-                return "redirect:/complaints";
-            }
-            
             supabase.update("complaints", "id", id, Map.of("status", status));
-            redirect.addFlashAttribute("success", "Complaint status updated to " + status + "!");
+            redirect.addFlashAttribute("success", "Complaint status updated!");
         } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error: " + e.getMessage());
-        }
-        return "redirect:/complaints";
-    }
-
-    @PostMapping("/delete_complaint/{id}")
-    public String deleteComplaint(@PathVariable int id, HttpSession session, RedirectAttributes redirect) {
-        if (!isLoggedIn(session)) return "redirect:/login";
-        try {
-            String role = (String) session.getAttribute("role");
-            String username = (String) session.getAttribute("username");
-            
-            List<Map<String, Object>> complaints = supabase.select("complaints", Map.of("id", String.valueOf(id)), null, false);
-            if (complaints != null && !complaints.isEmpty()) {
-                Map<String, Object> c = complaints.get(0);
-                String cOwner = c.get("customer_name") != null ? String.valueOf(c.get("customer_name")).trim() : "";
-                
-                boolean canDelete = "admin".equals(role) || (username != null && username.trim().equalsIgnoreCase(cOwner));
-                if (canDelete) {
-                    supabase.delete("complaints", "id", id);
-                    redirect.addFlashAttribute("success", "Complaint removed successfully!");
-                } else {
-                    redirect.addFlashAttribute("danger", "You are not authorized to delete this complaint.");
-                }
-            } else {
-                redirect.addFlashAttribute("danger", "Complaint not found.");
-            }
-        } catch (Exception e) {
-            redirect.addFlashAttribute("danger", "Error deleting complaint: " + e.getMessage());
+            redirect.addFlashAttribute("danger", "Unable to update the request. Please try again.");
         }
         return "redirect:/complaints";
     }

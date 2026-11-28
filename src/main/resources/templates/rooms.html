@@ -1,99 +1,37 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{base}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{base}">
 <head><title>Grand Hotel — Rooms</title></head>
 <body>
+<div layout:fragment="content" class="rooms-page">
+    <header class="page-header">
+        <div><span class="section-kicker">YOUR PRIVATE RETREAT</span><h1><i class="fas fa-door-open"></i> Discover our rooms</h1><p>Thoughtfully appointed spaces for a stay that feels like yours.</p></div>
+        <th:block th:if="${session.role == 'admin'}"><a th:href="@{/add_room}" class="btn btn-primary"><i class="fas fa-plus"></i> Add a room</a></th:block>
+    </header>
 
-<div layout:fragment="content">
-
-    <!-- Page Header -->
-    <div class="page-header">
-        <div>
-            <h2><i class="fas fa-door-open" style="color:var(--gold); margin-right:0.5rem;"></i> Our Rooms</h2>
-            <p>Choose from our range of thoughtfully designed rooms — from cosy Singles to presidential Suites.</p>
-        </div>
-        <div th:if="${session.role == 'admin'}" style="display:flex; gap:0.6rem; flex-wrap:wrap;">
-            <a th:href="@{/seed_rooms}" class="btn btn-secondary"><i class="fas fa-magic"></i> Seed Rooms 1–20</a>
-            <a th:href="@{/add_room}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Room</a>
-        </div>
-    </div>
-
-    <!-- Room Cards Grid -->
-    <div class="rooms-grid" th:if="${rooms != null and not #lists.isEmpty(rooms)}">
-        <th:block th:each="room : ${rooms}">
-            <div class="room-card fade-in">
-
-                <!-- Photo (styled via CSS by room number & data-type attribute) -->
-                <div class="room-card-photo-wrap">
-                    <div class="room-card-photo" th:attr="data-type=${room.room_type}, data-room-number=${room.room_number}">
-                        <span class="room-type-badge" th:text="${room.room_type}">Single</span>
-                        <span th:class="${room.status == 'Available' ? 'status-pill-abs sp-available' : (room.status == 'Booked' ? 'status-pill-abs sp-booked' : 'status-pill-abs sp-other')}"
-                              th:text="${room.status}">Available</span>
-                    </div>
-                </div>
-
-                <!-- Card Body -->
-                <div class="room-card-body">
-                    <div class="room-card-type">Room [[${room.room_number}]]</div>
-
-                    <div class="room-card-name"
-                         th:text="${room.room_type == 'Single' ? 'Classic Single Room' : (room.room_type == 'Double' ? 'Comfort Double Room' : (room.room_type == 'Deluxe' ? 'Deluxe King Room' : (room.room_type == 'Suite' ? 'Presidential Suite' : room.room_type + ' Room')))}">Room Name</div>
-
-                    <div class="room-card-desc"
-                         th:text="${room.room_type == 'Single' ? 'A cosy haven for solo travellers — plush bedding, modern amenities, and serene decor.' : (room.room_type == 'Double' ? 'Spacious and inviting with a king-size bed, premium linens, and a relaxing ambience.' : (room.room_type == 'Deluxe' ? 'Elevated luxury with panoramic views, premium furnishings, and exclusive spa access.' : (room.room_type == 'Suite' ? 'Our finest suite — private living area, jacuzzi, butler service, and unmatched opulence.' : 'A comfortable, well-furnished room designed for a pleasant and memorable stay.')))}">Description</div>
-
-                    <!-- Amenities -->
-                    <div class="room-amenities">
-                        <span><i class="fas fa-wifi"></i> Wi-Fi</span>
-                        <span><i class="fas fa-snowflake"></i> AC</span>
-                        <span><i class="fas fa-tv"></i> Smart TV</span>
-                        <span th:if="${room.room_type == 'Deluxe' or room.room_type == 'Suite'}"><i class="fas fa-bath"></i> Jacuzzi</span>
-                        <span th:if="${room.room_type == 'Suite'}"><i class="fas fa-concierge-bell"></i> Butler</span>
-                    </div>
-
-                    <!-- Price & Booking -->
-                    <div class="room-price-row">
-                        <div class="room-card-price">
-                            Rs.[[${room.price != null ? #numbers.formatDecimal(room.price, 1, 2) : '0.00'}]]
-                            <span>/ night</span>
-                        </div>
-                        <a th:href="@{/book_room}" class="btn btn-primary btn-sm"
-                           th:if="${room.status == 'Available' and session.user_id != null and session.role != 'admin'}">
-                            <i class="fas fa-calendar-check"></i> Book Now
-                        </a>
-                        <a th:href="@{/login}" class="btn btn-secondary btn-sm"
-                           th:if="${room.status == 'Available' and session.user_id == null}">
-                            <i class="fas fa-sign-in-alt"></i> Login to Book
-                        </a>
-                    </div>
-
-                    <!-- Admin Actions -->
-                    <div class="room-admin-row" th:if="${session.role == 'admin'}">
-                        <a th:href="@{/edit_room/{id}(id=${room.id})}" class="btn btn-sm"
-                           style="background:linear-gradient(135deg,#d4a017,#f39c12);color:#0a1628;">
-                            <i class="fas fa-edit"></i> Edit
-                        </a>
-                        <form th:action="@{/delete_room/{id}(id=${room.id})}" method="POST" style="display:inline;"
-                              onsubmit="return confirm('Are you sure you want to delete this room?');">
-                            <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i> Delete</button>
-                        </form>
-                    </div>
-                </div>
-
+    <section class="room-grid" aria-label="Hotel rooms">
+        <article class="room-card fade-in" th:each="room : ${rooms}">
+            <div class="room-photo-wrap">
+                <img class="room-photo" loading="lazy"
+                     th:src="${room.room_type == 'Suite' ? 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1000&q=85' : (room.room_type == 'Deluxe' ? 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1000&q=85' : (room.room_type == 'Double' ? 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1000&q=85' : 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1000&q=85'))}"
+                     th:alt="${room.room_type + ' room at Grand Hotel'}">
+                <span class="room-status" th:classappend="${room.status == 'Available' ? ' is-available' : ' is-unavailable'}"><i class="fas fa-circle"></i><span th:text="${room.status}">Available</span></span>
+                <span class="room-number" th:text="${'ROOM ' + room.room_number}">ROOM 101</span>
             </div>
-        </th:block>
-    </div>
-
-    <!-- Empty State -->
-    <div class="empty-state" th:if="${rooms == null or #lists.isEmpty(rooms)}">
-        <i class="fas fa-door-open"></i>
-        <h3>No Rooms Available</h3>
-        <p>No rooms have been added to the system yet.</p>
-        <div th:if="${session.role == 'admin'}" style="margin-top:1.5rem; display:flex; gap:0.8rem; justify-content:center;">
-            <a th:href="@{/seed_rooms}" class="btn btn-secondary"><i class="fas fa-magic"></i> Seed Rooms 1–20</a>
-            <a th:href="@{/add_room}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Room</a>
-        </div>
-    </div>
-
+            <div class="room-card-content">
+                <div class="room-title-line"><h2 th:text="${room.room_type}">Deluxe</h2><span class="room-capacity"><i class="fas fa-user"></i> A considered stay</span></div>
+                <p class="room-description">A calm, comfortable retreat with thoughtful details and everything you need to settle in.</p>
+                <div class="room-card-footer"><div class="room-price"><strong th:text="${'Rs. ' + #numbers.formatDecimal(room.price, 1, 2)}">Rs. 0.00</strong><span>per night</span></div>
+                    <a th:if="${room.status == 'Available'}" th:href="@{/book_room}" class="btn btn-primary room-book"><span>Reserve</span><i class="fas fa-arrow-right"></i></a>
+                    <span th:unless="${room.status == 'Available'}" class="btn btn-secondary room-book room-book-disabled" aria-disabled="true">Unavailable</span>
+                </div>
+                <div class="room-admin-actions" th:if="${session.role == 'admin'}">
+                    <a th:href="@{/edit_room/{id}(id=${room.id})}" class="btn-small btn-warning"><i class="fas fa-edit"></i> Edit room</a>
+                    <form th:action="@{/delete_room/{id}(id=${room.id})}" method="POST" onsubmit="return confirm('Delete this room?');"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button type="submit" class="btn-small btn-danger"><i class="fas fa-trash"></i> Delete</button></form>
+                </div>
+            </div>
+        </article>
+        <div th:if="${#lists.isEmpty(rooms)}" class="empty-state"><i class="fas fa-bed"></i><h2>Rooms are being prepared</h2><p>There are no rooms to show right now. Please check back soon.</p></div>
+    </section>
 </div>
 </body>
 </html>

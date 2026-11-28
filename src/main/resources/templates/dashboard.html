@@ -6,8 +6,9 @@
 <div layout:fragment="content">
 
 <div class="dashboard-header">
-    <h2><i class="fas fa-chart-line" style="margin-right:0.5rem;"></i> Admin Dashboard</h2>
-    <p>Real-time overview of hotel operations</p>
+    <span class="section-kicker">GRAND HOTEL OPERATIONS</span>
+    <h2><i class="fas fa-chart-line" style="margin-right:0.5rem;"></i> Admin dashboard</h2>
+    <p>Your current overview of rooms, reservations, and guest requests.</p>
 </div>
 
 <div class="dashboard-stats">
@@ -15,35 +16,35 @@
         <i class="fas fa-door-open"></i>
         <div class="stat-details">
             <h3>Total Rooms</h3>
-            <p>[[${total_rooms}]]</p>
+            <p th:text="${total_rooms}">0</p>
         </div>
     </div>
     <div class="stat-card green fade-in">
         <i class="fas fa-door-closed"></i>
         <div class="stat-details">
             <h3>Available</h3>
-            <p>[[${available_rooms}]]</p>
+            <p th:text="${available_rooms}">0</p>
         </div>
     </div>
     <div class="stat-card orange fade-in">
         <i class="fas fa-bed"></i>
         <div class="stat-details">
             <h3>Booked</h3>
-            <p>[[${booked_rooms}]]</p>
+            <p th:text="${booked_rooms}">0</p>
         </div>
     </div>
     <div class="stat-card purple fade-in">
         <i class="fas fa-address-book"></i>
         <div class="stat-details">
             <h3>Total Bookings</h3>
-            <p>[[${total_bookings}]]</p>
+            <p th:text="${total_bookings}">0</p>
         </div>
     </div>
     <div class="stat-card red fade-in">
         <i class="fas fa-exclamation-circle"></i>
         <div class="stat-details">
             <h3>Pending Complaints</h3>
-            <p>[[${pending_complaints}]]</p>
+            <p th:text="${pending_complaints}">0</p>
         </div>
     </div>
 </div>
